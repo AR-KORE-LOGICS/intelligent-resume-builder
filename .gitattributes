@@ -1,0 +1,2 @@
+# Preserve bundled serialized NLTK models without line-ending conversion.
+*.pickle binary

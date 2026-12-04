@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Settings — Intelligent Resume Builder{% endblock %}
+{% block page_title %}Personal Profile &amp; Workspace Settings{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="saas-card">
+      <div class="saas-card-header">
+        <span><i class="bi bi-person-badge me-2"></i>Default Personal Profile</span>
+        <span class="text-muted small fw-normal">Auto-fills new resumes &amp; cover letters</span>
+      </div>
+      <div class="saas-card-body">
+        <form id="profileForm" class="row g-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Full Name</label>
+            <input type="text" class="form-control" id="profName" value="{{ profile.full_name or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Professional Headline</label>
+            <input type="text" class="form-control" id="profHeadline" value="{{ profile.headline or '' }}" placeholder="e.g. Software Engineer">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Email</label>
+            <input type="email" class="form-control" id="profEmail" value="{{ profile.email or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Phone</label>
+            <input type="text" class="form-control" id="profPhone" value="{{ profile.phone or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Location</label>
+            <input type="text" class="form-control" id="profLocation" value="{{ profile.location or '' }}" placeholder="City, State/Country">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">LinkedIn URL</label>
+            <input type="text" class="form-control" id="profLinkedin" value="{{ profile.linkedin or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">GitHub URL</label>
+            <input type="text" class="form-control" id="profGithub" value="{{ profile.github or '' }}">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">Portfolio / Website</label>
+            <input type="text" class="form-control" id="profPortfolio" value="{{ profile.portfolio or '' }}">
+          </div>
+          <div class="col-12">
+            <label class="form-label fw-semibold">Default Summary</label>
+            <textarea class="form-control" id="profSummary" rows="3">{{ profile.summary or '' }}</textarea>
+          </div>
+          <div class="col-12">
+            <button type="submit" class="btn btn-primary">
+              <i class="bi bi-check2-circle me-1"></i> Save Profile Defaults
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="saas-card">
+      <div class="saas-card-header">System &amp; Offline Engine</div>
+      <div class="saas-card-body">
+        <p class="small text-muted mb-2">
+          <strong>Processing Mode:</strong> 100% Local &amp; Offline (Python, NLTK, scikit-learn, RapidFuzz, ReportLab, python-docx).
+        </p>
+        <p class="small text-muted mb-2">
+          <strong>Database:</strong> Local SQLite (<code>instance/application.db</code>).
+        </p>
+        <p class="small text-muted mb-0">
+          <strong>Privacy:</strong> No external AI APIs, cloud services, or internet connections are used.
+        </p>
+        <hr class="my-3">
+        <a href="/api/backup/export" class="btn btn-outline-primary btn-sm w-100 mb-2">
+          <i class="bi bi-download me-1"></i> Download Full JSON Backup
+        </a>
+        <div class="mt-2">
+          <label class="form-label small fw-semibold mb-1">Restore from JSON Backup</label>
+          <div class="input-group input-group-sm mb-2">
+            <input type="file" id="backupFile" class="form-control" accept=".json">
+            <button type="button" class="btn btn-primary" onclick="restoreBackup()">Restore</button>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" id="overwriteProfileChk">
+            <label class="form-check-label small text-muted" for="overwriteProfileChk">Overwrite existing profile fields</label>
+          </div>
+        </div>
+        <hr class="my-3">
+        <button type="button" class="btn btn-outline-danger btn-sm w-100" onclick="shutdownApp()">
+          <i class="bi bi-power me-1"></i> Shut Down Application
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById("profileForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  try {
+    await apiJson("/api/profile", {
+      method: "PUT",
+      body: JSON.stringify({
+        full_name: document.getElementById("profName").value,
+        headline: document.getElementById("profHeadline").value,
+        email: document.getElementById("profEmail").value,
+        phone: document.getElementById("profPhone").value,
+        location: document.getElementById("profLocation").value,
+        linkedin: document.getElementById("profLinkedin").value,
+        github: document.getElementById("profGithub").value,
+        portfolio: document.getElementById("profPortfolio").value,
+        summary: document.getElementById("profSummary").value,
+      }),
+    });
+    showToast("Profile defaults saved.", "success");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+});
+
+async function restoreBackup() {
+  const inp = document.getElementById("backupFile");
+  if (!inp.files.length) {
+    showToast("Please select a .json backup file first.", "warning");
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", inp.files[0]);
+  fd.append("overwrite_profile", document.getElementById("overwriteProfileChk").checked ? "true" : "false");
+  try {
+    const resp = await fetch("/api/backup/import", { method: "POST", body: fd });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || "Restore failed");
+    showToast(`Restored ${data.imported_resumes} resume(s) and ${data.imported_cover_letters} cover letter(s).`, "success");
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+
+async function shutdownApp() {
+  if (!confirm("Shut down the local Intelligent Resume Builder server?")) return;
+  try {
+    await apiJson("/api/system/shutdown", { method: "POST" });
+    document.body.innerHTML = `<div class="container py-5 text-center"><h3>Application Stopped</h3><p class="text-muted">You may now close this browser tab.</p></div>`;
+  } catch (err) {
+    showToast(err.message, "danger");
+  }
+}
+</script>
+{% endblock %}

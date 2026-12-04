@@ -1,0 +1,306 @@
+{% extends "base.html" %}
+{% block title %}Template Marketplace — Intelligent Resume Builder{% endblock %}
+{% block page_title %}Resume Template Marketplace ({{ total_count }} Designs){% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('build_resume_page') }}" class="btn btn-primary btn-sm">
+  <i class="bi bi-plus-lg me-1"></i> Build Resume
+</a>
+{% endblock %}
+
+{% block content %}
+<!-- Search, Filters & Sorting -->
+<div class="saas-card mb-4">
+  <div class="saas-card-body">
+    <div class="row g-2 mb-2">
+      <div class="col-md-4">
+        <div class="input-group input-group-sm">
+          <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+          <input type="text" id="tplSearch" class="form-control" placeholder="Search name, industry, role, style...">
+        </div>
+      </div>
+      <div class="col-md-2">
+        <select id="tplCategory" class="form-select form-select-sm">
+          <option value="All">All Categories ({{ categories|length }})</option>
+          {% for cat in categories %}
+          <option value="{{ cat }}">{{ cat }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select id="tplLayout" class="form-select form-select-sm">
+          <option value="All">All Layouts</option>
+          {% for lay in layouts %}
+          <option value="{{ lay }}">{{ lay }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select id="tplAtsTier" class="form-select form-select-sm">
+          <option value="All">All ATS Tiers</option>
+          <option value="ats_friendly">ATS-Friendly</option>
+          <option value="ats_limited">ATS w/ Limitations</option>
+          <option value="creative_visual">Creative / Visual</option>
+        </select>
+      </div>
+      <div class="col-md-2">
+        <select id="tplSort" class="form-select form-select-sm">
+          <option value="recommended">Sort: Recommended</option>
+          <option value="ats_first">Sort: ATS-Friendly First</option>
+          <option value="alpha_asc">Sort: Alphabetical (A-Z)</option>
+          <option value="recent">Sort: Recently Used</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="row g-2 align-items-center">
+      <div class="col-md-3">
+        <select id="tplCareerLevel" class="form-select form-select-sm">
+          <option value="All">All Career Levels</option>
+          {% for lvl in career_levels %}
+          <option value="{{ lvl }}">{{ lvl }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <select id="tplSubcategory" class="form-select form-select-sm">
+          <option value="All">All Subcategories</option>
+          {% for sub in subcategories %}
+          <option value="{{ sub }}">{{ sub }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-6 d-flex flex-wrap align-items-center justify-content-md-end gap-3">
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" id="tplFavoritesOnly">
+          <label class="form-check-label small fw-semibold" for="tplFavoritesOnly"><i class="bi bi-heart-fill text-danger me-1"></i>Favorites</label>
+        </div>
+        <div class="form-check form-switch mb-0">
+          <input class="form-check-input" type="checkbox" id="tplRecentOnly">
+          <label class="form-check-label small fw-semibold" for="tplRecentOnly"><i class="bi bi-clock-history me-1"></i>Recently Used</label>
+        </div>
+        <span id="tplResultCount" class="badge bg-light text-dark border">Loading...</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Paginated Grid -->
+<div id="templateGrid" class="row g-4 mb-4"></div>
+
+<!-- Pagination Controls -->
+<nav class="d-flex justify-content-between align-items-center mb-4">
+  <div id="pageInfoText" class="small text-muted"></div>
+  <div class="btn-group btn-group-sm">
+    <button class="btn btn-outline-secondary" id="prevPageBtn" onclick="changePage(-1)">&laquo; Previous</button>
+    <button class="btn btn-outline-secondary" id="nextPageBtn" onclick="changePage(1)">Next &raquo;</button>
+  </div>
+</nav>
+
+<!-- Full A4 Preview Modal -->
+<div class="modal fade" id="tplPreviewModal" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h6 class="modal-title fw-bold mb-0" id="modalTplName">Template Preview</h6>
+          <div class="small text-muted" id="modalTplMeta"></div>
+        </div>
+        <div class="d-flex align-items-center gap-2 ms-auto me-3">
+          <button class="btn btn-outline-secondary btn-sm" type="button" onclick="modalZoom(-0.1)">-</button>
+          <span id="modalZoomLbl" class="small fw-semibold">75%</span>
+          <button class="btn btn-outline-secondary btn-sm" type="button" onclick="modalZoom(0.1)">+</button>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body bg-light d-flex justify-content-center" style="max-height: 75vh; overflow: auto;">
+        <div id="modalA4Frame" class="a4-page-frame" style="transform: scale(0.75);"></div>
+      </div>
+      <div class="modal-footer justify-content-between">
+        <div class="small text-muted" id="modalTplAudience"></div>
+        <div class="d-flex gap-2">
+          <button type="button" class="btn btn-outline-danger btn-sm" id="modalFavBtn" onclick="toggleFavoriteCurrent()">
+            <i class="bi bi-heart"></i> Favorite
+          </button>
+          <a href="#" id="modalUseBtn" class="btn btn-primary btn-sm" onclick="markUsed(currentPreviewSlug)">
+            <i class="bi bi-check2-circle me-1"></i> Use This Template
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let currentPage = 1;
+let totalPages = 1;
+let fetchTimer = null;
+let currentPreviewSlug = null;
+let currentZoom = 0.75;
+let lastLoadedItems = [];
+
+function atsBadge(tier) {
+  if (tier === "ats_friendly") {
+    return `<span class="badge bg-success-subtle text-success border border-success-subtle">ATS-Friendly</span>`;
+  }
+  if (tier === "ats_limited") {
+    return `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">ATS w/ Limitations</span>`;
+  }
+  return `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle">Creative / Visual</span>`;
+}
+
+async function loadTemplatesPage(page = 1) {
+  currentPage = page;
+  const params = new URLSearchParams({
+    page: currentPage,
+    per_page: 24,
+    q: document.getElementById("tplSearch").value.trim(),
+    category: document.getElementById("tplCategory").value,
+    subcategory: document.getElementById("tplSubcategory").value,
+    layout: document.getElementById("tplLayout").value,
+    ats_tier: document.getElementById("tplAtsTier").value,
+    career_level: document.getElementById("tplCareerLevel").value,
+    sort: document.getElementById("tplSort").value,
+    favorites_only: document.getElementById("tplFavoritesOnly").checked ? "true" : "false",
+    recent_only: document.getElementById("tplRecentOnly").checked ? "true" : "false",
+  });
+
+  const data = await apiJson(`/api/templates?${params.toString()}`);
+  lastLoadedItems = data.items || [];
+  totalPages = data.total_pages || 1;
+  currentPage = data.page || 1;
+
+  document.getElementById("tplResultCount").textContent = `${data.total} templates found`;
+  document.getElementById("pageInfoText").textContent = `Page ${currentPage} of ${totalPages} (${data.total} matching templates)`;
+  document.getElementById("prevPageBtn").disabled = currentPage <= 1;
+  document.getElementById("nextPageBtn").disabled = currentPage >= totalPages;
+
+  const grid = document.getElementById("templateGrid");
+  if (!lastLoadedItems.length) {
+    grid.innerHTML = `<div class="col-12"><div class="saas-card p-5 text-center text-muted">No templates match your current filters.</div></div>`;
+    return;
+  }
+
+  grid.innerHTML = lastLoadedItems.map((t) => `
+    <div class="col-sm-6 col-lg-4 col-xl-3">
+      <div class="saas-card h-100 d-flex flex-column overflow-hidden">
+        <div class="thumb-box" id="thumb-${escapeHtml(t.slug)}">
+          <div class="d-flex align-items-center justify-content-center h-100 text-muted small">Loading preview...</div>
+        </div>
+        <div class="saas-card-body d-flex flex-column flex-grow-1">
+          <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
+            <h6 class="fw-bold mb-0">${escapeHtml(t.name)}</h6>
+            <button type="button" class="btn btn-link btn-sm p-0 text-danger" onclick="toggleFavorite('${escapeHtml(t.slug)}', this)" title="Toggle Favorite">
+              <i class="bi ${t.is_favorite ? 'bi-heart-fill' : 'bi-heart'}"></i>
+            </button>
+          </div>
+          <div class="small text-primary fw-semibold mb-1">${escapeHtml(t.category)}${t.subcategory ? ` &bull; ${escapeHtml(t.subcategory)}` : ""}</div>
+          <p class="text-muted small mb-2 flex-grow-1">${escapeHtml(t.description)}</p>
+          <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-1">
+            <span class="badge bg-light text-dark border">${escapeHtml(t.layout_type)}</span>
+            ${atsBadge(t.ats_tier)}
+          </div>
+          <div class="d-flex gap-2">
+            <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" onclick="openPreview('${escapeHtml(t.slug)}')">
+              Preview
+            </button>
+            <a href="/resume/build?template=${encodeURIComponent(t.slug)}" onclick="markUsed('${escapeHtml(t.slug)}')" class="btn btn-primary btn-sm flex-fill">
+              Use
+            </a>
+          </div>
+        </div>
+      </div>
+    </div>`).join("");
+
+  // Lazy-load thumbnails only for the 24 visible cards
+  lastLoadedItems.forEach((t, idx) => {
+    setTimeout(async () => {
+      const box = document.getElementById(`thumb-${t.slug}`);
+      if (!box) return;
+      try {
+        const res = await apiJson(`/api/templates/${encodeURIComponent(t.slug)}/thumbnail`);
+        if (document.getElementById(`thumb-${t.slug}`)) {
+          box.innerHTML = `<div class="thumb-scale">${res.html}</div>`;
+        }
+      } catch {
+        box.innerHTML = `<div class="p-3 text-muted small">Preview unavailable</div>`;
+      }
+    }, idx * 25);
+  });
+}
+
+function changePage(delta) {
+  const next = currentPage + delta;
+  if (next >= 1 && next <= totalPages) {
+    loadTemplatesPage(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+async function toggleFavorite(slug, btnEl) {
+  const res = await apiJson(`/api/templates/${encodeURIComponent(slug)}/favorite`, { method: "POST" });
+  const icon = btnEl?.querySelector("i");
+  if (icon) {
+    icon.className = res.is_favorite ? "bi bi-heart-fill" : "bi bi-heart";
+  }
+  const item = lastLoadedItems.find((x) => x.slug === slug);
+  if (item) item.is_favorite = res.is_favorite;
+  showToast(res.is_favorite ? "Added to favorites." : "Removed from favorites.", "secondary");
+}
+
+function markUsed(slug) {
+  if (!slug) return;
+  fetch(`/api/templates/${encodeURIComponent(slug)}/use`, { method: "POST" }).catch(() => {});
+}
+
+async function openPreview(slug) {
+  currentPreviewSlug = slug;
+  const tpl = lastLoadedItems.find((x) => x.slug === slug);
+  if (!tpl) return;
+  document.getElementById("modalTplName").textContent = tpl.name;
+  document.getElementById("modalTplMeta").textContent = `${tpl.category} • ${tpl.layout_type} • ${tpl.default_font}`;
+  document.getElementById("modalTplAudience").textContent = tpl.intended_audience || "";
+  document.getElementById("modalUseBtn").href = `/resume/build?template=${encodeURIComponent(slug)}`;
+  document.getElementById("modalFavBtn").innerHTML = tpl.is_favorite
+    ? `<i class="bi bi-heart-fill"></i> Favorited`
+    : `<i class="bi bi-heart"></i> Favorite`;
+
+  const res = await apiJson(`/api/templates/${encodeURIComponent(slug)}/thumbnail`);
+  const frame = document.getElementById("modalA4Frame");
+  frame.innerHTML = res.html;
+  frame.style.transform = `scale(${currentZoom})`;
+  new bootstrap.Modal(document.getElementById("tplPreviewModal")).show();
+}
+
+function modalZoom(delta) {
+  currentZoom = Math.min(1.2, Math.max(0.45, +(currentZoom + delta).toFixed(2)));
+  document.getElementById("modalZoomLbl").textContent = `${Math.round(currentZoom * 100)}%`;
+  document.getElementById("modalA4Frame").style.transform = `scale(${currentZoom})`;
+}
+
+async function toggleFavoriteCurrent() {
+  if (!currentPreviewSlug) return;
+  await toggleFavorite(currentPreviewSlug, null);
+  const item = lastLoadedItems.find((x) => x.slug === currentPreviewSlug);
+  document.getElementById("modalFavBtn").innerHTML = item?.is_favorite
+    ? `<i class="bi bi-heart-fill"></i> Favorited`
+    : `<i class="bi bi-heart"></i> Favorite`;
+  loadTemplatesPage(currentPage);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  const triggerReload = () => {
+    clearTimeout(fetchTimer);
+    fetchTimer = setTimeout(() => loadTemplatesPage(1), 150);
+  };
+  ["tplSearch", "tplCategory", "tplSubcategory", "tplLayout", "tplAtsTier", "tplCareerLevel", "tplSort", "tplFavoritesOnly", "tplRecentOnly"]
+    .forEach((id) => {
+      document.getElementById(id).addEventListener("input", triggerReload);
+      document.getElementById(id).addEventListener("change", triggerReload);
+    });
+  loadTemplatesPage(1);
+});
+</script>
+{% endblock %}

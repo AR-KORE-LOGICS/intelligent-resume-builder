@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% block title %}Edit Resume — Intelligent Resume Builder{% endblock %}
+{% block page_title %}Edit &amp; Redesign Resume{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-outline-secondary btn-sm" type="button" onclick="studio.saveVersion()">
+  <i class="bi bi-bookmark-plus me-1"></i> Snapshot
+</button>
+<button class="btn btn-outline-primary btn-sm" type="button" onclick="studio.exportFormat('docx')">
+  <i class="bi bi-file-earmark-word me-1"></i> DOCX
+</button>
+<button class="btn btn-outline-primary btn-sm" type="button" onclick="studio.exportFormat('pdf')">
+  <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+</button>
+<button class="btn btn-primary btn-sm" type="button" onclick="studio.saveResume()">
+  <i class="bi bi-check2-circle me-1"></i> Save Changes
+</button>
+{% endblock %}
+
+{% block content %}
+<!-- Upload / Open Existing Bar -->
+<div class="saas-card mb-3">
+  <div class="saas-card-body py-2">
+    <div class="row g-2 align-items-center">
+      <div class="col-md-5">
+        <label class="form-label small fw-semibold mb-1">Upload PDF or DOCX Resume</label>
+        <div class="input-group input-group-sm">
+          <input type="file" id="uploadResumeFile" class="form-control" accept=".pdf,.docx">
+          <button class="btn btn-primary" type="button" onclick="handleUpload()">
+            <i class="bi bi-upload me-1"></i> Import
+          </button>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <label class="form-label small fw-semibold mb-1">Or Open Saved Resume</label>
+        <select id="openSavedSelect" class="form-select form-select-sm" onchange="if(this.value) studio.loadResume(parseInt(this.value, 10))">
+          <option value="">-- Select a saved resume --</option>
+          {% for r in resumes %}
+          <option value="{{ r.id }}" {% if resume_id == r.id %}selected{% endif %}>{{ r.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-md-3">
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label class="form-label small fw-semibold mb-0">Template ({{ total_template_count }})</label>
+          <a href="{{ url_for('templates_gallery_page') }}" class="small text-decoration-none">Browse All &rarr;</a>
+        </div>
+        <select id="tplSelect" class="form-select form-select-sm">
+          {% for t in templates %}
+          <option value="{{ t.slug }}">{{ t.category }} — {{ t.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div id="uploadAlertBox" class="mt-2"></div>
+  </div>
+</div>
+
+<div class="studio-split">
+  <!-- Left Split Editor -->
+  <div class="studio-editor-pane">
+    <div class="saas-card mb-3">
+      <div class="saas-card-body py-2">
+        <div class="row g-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">Document Title</label>
+            <input type="text" id="resTitle" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Font</label>
+            <select id="stFont" class="form-select form-select-sm">
+              <option value="Segoe UI">Segoe UI</option>
+              <option value="Calibri">Calibri</option>
+              <option value="Helvetica">Helvetica</option>
+              <option value="Georgia">Georgia</option>
+              <option value="Times New Roman">Times New Roman</option>
+              <option value="Consolas">Consolas</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Size (pt)</label>
+            <input type="number" step="0.5" min="8.5" max="13" id="stFontSize" class="form-control form-control-sm" value="10.5">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Primary</label>
+            <input type="color" id="stPrimaryColor" class="form-control form-control-color w-100" value="#1e3a5f">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Accent</label>
+            <input type="color" id="stAccentColor" class="form-control form-control-color w-100" value="#2563eb">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Margins</label>
+            <select id="stMargin" class="form-select form-select-sm">
+              <option value="compact">Compact</option>
+              <option value="normal" selected>Normal</option>
+              <option value="wide">Wide</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-semibold mb-1">Line Spacing</label>
+            <input type="number" step="0.05" min="1.1" max="1.8" id="stLineSpacing" class="form-control form-control-sm" value="1.35">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="saas-card mb-3">
+      <div class="saas-card-header py-2">Personal &amp; Contact Information</div>
+      <div class="saas-card-body">
+        <div class="row g-2">
+          <div class="col-md-6"><input id="piFullName" class="form-control form-control-sm" placeholder="Full Name"></div>
+          <div class="col-md-6"><input id="piHeadline" class="form-control form-control-sm" placeholder="Headline"></div>
+          <div class="col-md-4"><input id="piEmail" class="form-control form-control-sm" placeholder="Email"></div>
+          <div class="col-md-4"><input id="piPhone" class="form-control form-control-sm" placeholder="Phone"></div>
+          <div class="col-md-4"><input id="piLocation" class="form-control form-control-sm" placeholder="Location"></div>
+          <div class="col-md-4"><input id="piLinkedin" class="form-control form-control-sm" placeholder="LinkedIn"></div>
+          <div class="col-md-4"><input id="piGithub" class="form-control form-control-sm" placeholder="GitHub"></div>
+          <div class="col-md-4"><input id="piPortfolio" class="form-control form-control-sm" placeholder="Portfolio"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="small text-muted mb-2"><i class="bi bi-grip-vertical"></i> Drag and drop sections to rearrange order:</div>
+    <div id="sectionsContainer"></div>
+
+    <div class="saas-card mb-3">
+      <div class="saas-card-body py-2 d-flex flex-wrap align-items-center gap-2">
+        <select id="addSectionSelect" class="form-select form-select-sm" style="max-width: 220px;">
+          <option value="summary">Professional Summary</option>
+          <option value="education">Education</option>
+          <option value="technical_skills">Technical Skills</option>
+          <option value="soft_skills">Soft Skills</option>
+          <option value="projects">Projects</option>
+          <option value="internships">Internships</option>
+          <option value="experience">Work Experience</option>
+          <option value="certifications">Certifications</option>
+          <option value="achievements">Achievements</option>
+          <option value="awards">Awards</option>
+          <option value="languages">Languages</option>
+          <option value="publications">Publications</option>
+          <option value="volunteer">Volunteer Experience</option>
+          <option value="additional">Additional Information</option>
+        </select>
+        <button type="button" class="btn btn-outline-primary btn-sm"
+                onclick="studio.addSection(document.getElementById('addSectionSelect').value)">
+          <i class="bi bi-plus-lg me-1"></i> Add Section
+        </button>
+        <button type="button" class="btn btn-outline-secondary btn-sm ms-auto" onclick="studio.runAtsAnalysis()">
+          <i class="bi bi-speedometer2 me-1"></i> Check ATS Score
+        </button>
+      </div>
+    </div>
+    <div id="atsResultsBox"></div>
+  </div>
+
+  <!-- Right Live Preview -->
+  <div class="studio-preview-pane">
+    <div class="saas-card studio-preview-card">
+      <div class="saas-card-header py-2">
+        <span><i class="bi bi-eye me-2"></i>Live A4 Preview</span>
+        <div class="d-flex align-items-center gap-2">
+          <button class="btn btn-outline-secondary btn-sm" type="button" onclick="studio.goPage(-1)" title="Previous Page">&lsaquo;</button>
+          <span id="pageLabel" class="small text-muted">Page 1 / 1</span>
+          <button class="btn btn-outline-secondary btn-sm" type="button" onclick="studio.goPage(1)" title="Next Page">&rsaquo;</button>
+          <span class="text-muted mx-1">|</span>
+          <button class="btn btn-outline-secondary btn-sm" type="button" onclick="studio.setZoom(-0.1)">-</button>
+          <span id="zoomLabel" class="small fw-semibold">62%</span>
+          <button class="btn btn-outline-secondary btn-sm" type="button" onclick="studio.setZoom(0.1)">+</button>
+        </div>
+      </div>
+      <div class="preview-viewport" id="previewViewport">
+        <div class="a4-scale-wrapper" id="a4ScaleWrapper">
+          <div id="a4PreviewFrame" class="a4-page-frame"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/resume_studio.js') }}"></script>
+<script>
+const studio = new ResumeStudio({
+  resumeId: {{ resume_id|tojson }},
+  initialTemplate: "professional-clean",
+  profile: {},
+  templates: {{ templates|tojson }},
+});
+document.addEventListener("DOMContentLoaded", () => studio.init());
+
+async function handleUpload() {
+  const fileInp = document.getElementById("uploadResumeFile");
+  const alertBox = document.getElementById("uploadAlertBox");
+  alertBox.innerHTML = "";
+  if (!fileInp.files.length) {
+    showToast("Please select a PDF or DOCX file first.", "warning");
+    return;
+  }
+  const fd = new FormData();
+  fd.append("file", fileInp.files[0]);
+  try {
+    const resp = await fetch("/api/resumes/upload", { method: "POST", body: fd });
+    const data = await resp.json();
+    if (!resp.ok) {
+      if (data.is_scanned) {
+        alertBox.innerHTML = `
+          <div class="alert alert-warning py-2 small mb-0">
+            <strong>Scanned / Image-Based PDF Detected:</strong> ${escapeHtml(data.error)}
+            <a href="{{ url_for('build_resume_page') }}" class="fw-bold ms-1">Enter Details Manually</a>
+          </div>`;
+      } else {
+        alertBox.innerHTML = `<div class="alert alert-danger py-2 small mb-0">${escapeHtml(data.error || "Upload failed")}</div>`;
+      }
+      return;
+    }
+    await studio.loadResume(data.resume.id);
+    showToast("Resume imported and converted into editable sections!", "success");
+  } catch (err) {
+    alertBox.innerHTML = `<div class="alert alert-danger py-2 small mb-0">${escapeHtml(err.message)}</div>`;
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,266 @@
+{% extends "base.html" %}
+{% block title %}Resume Management — Intelligent Resume Builder{% endblock %}
+{% block page_title %}Resume &amp; Document Management{% endblock %}
+
+{% block topbar_actions %}
+<a href="{{ url_for('build_resume_page') }}" class="btn btn-primary btn-sm">
+  <i class="bi bi-plus-lg me-1"></i> New Resume
+</a>
+{% endblock %}
+
+{% block content %}
+<ul class="nav nav-tabs mb-3">
+  <li class="nav-item">
+    <button class="nav-link active fw-semibold" data-bs-toggle="tab" data-bs-target="#tabResumes" type="button">Resumes</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabCoverLetters" type="button">Cover Letters</button>
+  </li>
+  <li class="nav-item">
+    <button class="nav-link fw-semibold" data-bs-toggle="tab" data-bs-target="#tabDownloads" type="button">Download History</button>
+  </li>
+</ul>
+
+<div class="tab-content">
+  <!-- Resumes Tab -->
+  <div class="tab-pane fade show active" id="tabResumes">
+    <div class="saas-card mb-3">
+      <div class="saas-card-body py-2">
+        <div class="row g-2 align-items-center">
+          <div class="col-md-4">
+            <input id="mgmtSearch" class="form-control form-control-sm" placeholder="Search title, company, or job...">
+          </div>
+          <div class="col-md-3">
+            <select id="mgmtFilter" class="form-select form-select-sm">
+              <option value="all">All Resumes</option>
+              <option value="original">Original Resumes Only</option>
+              <option value="customized">Job-Targeted Copies Only</option>
+            </select>
+          </div>
+          <div class="col-md-3">
+            <select id="mgmtSort" class="form-select form-select-sm">
+              <option value="updated_desc">Recently Updated</option>
+              <option value="created_desc">Recently Created</option>
+              <option value="title_asc">Title (A-Z)</option>
+              <option value="ats_desc">Highest ATS Score</option>
+            </select>
+          </div>
+          <div class="col-md-2 text-end">
+            <div class="btn-group btn-group-sm">
+              <button class="btn btn-outline-secondary active" id="viewGridBtn" onclick="setView('grid')"><i class="bi bi-grid"></i></button>
+              <button class="btn btn-outline-secondary" id="viewListBtn" onclick="setView('list')"><i class="bi bi-list-ul"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="resumesListContainer" class="row g-3"></div>
+  </div>
+
+  <!-- Cover Letters Tab -->
+  <div class="tab-pane fade" id="tabCoverLetters">
+    <div id="coverLettersContainer" class="row g-3"></div>
+  </div>
+
+  <!-- Download History Tab -->
+  <div class="tab-pane fade" id="tabDownloads">
+    <div class="saas-card">
+      <div class="saas-card-body">
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead>
+              <tr>
+                <th>Document</th>
+                <th>Type</th>
+                <th>Format</th>
+                <th>Template</th>
+                <th>Exported At</th>
+              </tr>
+            </thead>
+            <tbody id="downloadsTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Versions Modal -->
+<div class="modal fade" id="versionsModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h6 class="modal-title fw-bold">Saved Version Snapshots</h6>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body" id="versionsModalBody"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let viewMode = "grid";
+
+function setView(mode) {
+  viewMode = mode;
+  document.getElementById("viewGridBtn").classList.toggle("active", mode === "grid");
+  document.getElementById("viewListBtn").classList.toggle("active", mode === "list");
+  loadResumes();
+}
+
+async function loadResumes() {
+  const q = encodeURIComponent(document.getElementById("mgmtSearch").value);
+  const f = document.getElementById("mgmtFilter").value;
+  const s = document.getElementById("mgmtSort").value;
+  const items = await apiJson(`/api/resumes?q=${q}&filter=${f}&sort=${s}`);
+  const box = document.getElementById("resumesListContainer");
+
+  if (!items.length) {
+    box.innerHTML = `
+      <div class="col-12">
+        <div class="saas-card p-5 text-center text-muted">
+          <i class="bi bi-folder2-open fs-1 d-block mb-2"></i>
+          No resumes match your criteria. <a href="{{ url_for('build_resume_page') }}">Create a new resume</a>.
+        </div>
+      </div>`;
+    return;
+  }
+
+  box.innerHTML = items.map((r) => `
+    <div class="${viewMode === 'grid' ? 'col-md-6 col-lg-4' : 'col-12'}">
+      <div class="saas-card h-100">
+        <div class="saas-card-body d-flex flex-column justify-content-between">
+          <div>
+            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+              <h6 class="fw-bold mb-0">${escapeHtml(r.title)}</h6>
+              ${r.is_customized
+                ? `<span class="badge bg-info-subtle text-info border border-info-subtle">Targeted</span>`
+                : `<span class="badge bg-light text-dark border">Original</span>`}
+            </div>
+            <div class="text-muted small mb-2">
+              Template: <strong>${escapeHtml(r.template_slug)}</strong>
+              ${r.ats_score !== null ? ` &bull; ATS: <strong>${Math.round(r.ats_score)}%</strong>` : ""}
+            </div>
+            ${(r.target_job_title || r.target_company) ? `
+              <div class="small text-primary mb-2">
+                <i class="bi bi-briefcase me-1"></i>${escapeHtml(r.target_job_title)} ${r.target_company ? `@ ${escapeHtml(r.target_company)}` : ""}
+              </div>` : ""}
+            <div class="text-muted" style="font-size:0.78rem;">Updated: ${formatDate(r.updated_at)}</div>
+          </div>
+          <div class="d-flex flex-wrap gap-1 mt-3 pt-2 border-top">
+            <a href="/resume/edit?id=${r.id}" class="btn btn-primary btn-sm">Edit</a>
+            <button class="btn btn-outline-secondary btn-sm" onclick="duplicateResume(${r.id})">Duplicate</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="renameResume(${r.id}, '${escapeHtml(r.title)}')">Rename</button>
+            <button class="btn btn-outline-secondary btn-sm" onclick="showVersions(${r.id})">Versions</button>
+            <a href="/api/resumes/${r.id}/export/pdf" class="btn btn-outline-primary btn-sm">PDF</a>
+            <button class="btn btn-outline-danger btn-sm ms-auto" onclick="deleteResume(${r.id}, '${escapeHtml(r.title)}')"><i class="bi bi-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+async function loadCoverLetters() {
+  const items = await apiJson("/api/cover-letters");
+  const box = document.getElementById("coverLettersContainer");
+  if (!items.length) {
+    box.innerHTML = `<div class="col-12"><div class="saas-card p-5 text-center text-muted">No cover letters saved yet.</div></div>`;
+    return;
+  }
+  box.innerHTML = items.map((c) => `
+    <div class="col-md-6 col-lg-4">
+      <div class="saas-card h-100">
+        <div class="saas-card-body">
+          <h6 class="fw-bold mb-1">${escapeHtml(c.title)}</h6>
+          <div class="text-muted small mb-2">${escapeHtml(c.job_title || "General")} ${c.company_name ? `@ ${escapeHtml(c.company_name)}` : ""}</div>
+          <div class="text-muted mb-3" style="font-size:0.78rem;">Updated: ${formatDate(c.updated_at)}</div>
+          <div class="d-flex gap-2">
+            <a href="/cover-letter?id=${c.id}" class="btn btn-primary btn-sm">Open</a>
+            <a href="/api/cover-letters/${c.id}/export/pdf" class="btn btn-outline-primary btn-sm">PDF</a>
+            <button class="btn btn-outline-danger btn-sm ms-auto" onclick="deleteCoverLetter(${c.id}, '${escapeHtml(c.title)}')"><i class="bi bi-trash"></i></button>
+          </div>
+        </div>
+      </div>
+    </div>`).join("");
+}
+
+async function loadDownloads() {
+  const items = await apiJson("/api/history/downloads");
+  const tbody = document.getElementById("downloadsTableBody");
+  if (!items.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="text-center text-muted py-4">No exports yet.</td></tr>`;
+    return;
+  }
+  tbody.innerHTML = items.map((d) => `
+    <tr>
+      <td class="fw-semibold">${escapeHtml(d.document_title)}</td>
+      <td>${escapeHtml(d.document_type)}</td>
+      <td><span class="badge bg-light text-dark border text-uppercase">${escapeHtml(d.file_format)}</span></td>
+      <td>${escapeHtml(d.template_slug || "—")}</td>
+      <td class="text-muted small">${formatDate(d.created_at)}</td>
+    </tr>`).join("");
+}
+
+async function duplicateResume(id) {
+  await apiJson(`/api/resumes/${id}/duplicate`, { method: "POST" });
+  showToast("Resume duplicated.", "success");
+  loadResumes();
+}
+
+async function renameResume(id, current) {
+  const next = prompt("Enter new resume title:", current);
+  if (!next || !next.trim()) return;
+  await apiJson(`/api/resumes/${id}/rename`, { method: "POST", body: JSON.stringify({ title: next.trim() }) });
+  showToast("Resume renamed.", "success");
+  loadResumes();
+}
+
+async function deleteResume(id, title) {
+  if (!confirm(`Permanently delete "${title}"? This cannot be undone.`)) return;
+  await apiJson(`/api/resumes/${id}`, { method: "DELETE" });
+  showToast("Resume deleted.", "secondary");
+  loadResumes();
+}
+
+async function deleteCoverLetter(id, title) {
+  if (!confirm(`Permanently delete cover letter "${title}"?`)) return;
+  await apiJson(`/api/cover-letters/${id}`, { method: "DELETE" });
+  showToast("Cover letter deleted.", "secondary");
+  loadCoverLetters();
+}
+
+async function showVersions(id) {
+  const vers = await apiJson(`/api/resumes/${id}/versions`);
+  const body = document.getElementById("versionsModalBody");
+  if (!vers.length) {
+    body.innerHTML = `<div class="text-muted small">No snapshots saved for this resume yet.</div>`;
+  } else {
+    body.innerHTML = `<ul class="list-group list-group-flush">` + vers.map((v) => `
+      <li class="list-group-item px-0 d-flex justify-content-between align-items-center">
+        <div><strong>v${v.version_number}</strong> — ${escapeHtml(v.label)}<div class="text-muted small">${formatDate(v.created_at)}</div></div>
+        <button class="btn btn-outline-primary btn-sm" onclick="restoreVersion(${id}, ${v.id})">Restore</button>
+      </li>`).join("") + `</ul>`;
+  }
+  new bootstrap.Modal(document.getElementById("versionsModal")).show();
+}
+
+async function restoreVersion(resumeId, versionId) {
+  if (!confirm("Restore this snapshot? Current unsaved changes will be overwritten.")) return;
+  await apiJson(`/api/resumes/${resumeId}/versions/${versionId}/restore`, { method: "POST" });
+  showToast("Version restored.", "success");
+  bootstrap.Modal.getInstance(document.getElementById("versionsModal"))?.hide();
+  loadResumes();
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  loadResumes();
+  loadCoverLetters();
+  loadDownloads();
+  document.getElementById("mgmtSearch").addEventListener("input", loadResumes);
+  document.getElementById("mgmtFilter").addEventListener("change", loadResumes);
+  document.getElementById("mgmtSort").addEventListener("change", loadResumes);
+});
+</script>
+{% endblock %}

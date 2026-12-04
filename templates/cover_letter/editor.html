@@ -1,0 +1,286 @@
+{% extends "base.html" %}
+{% block title %}Cover Letter Studio — Intelligent Resume Builder{% endblock %}
+{% block page_title %}Cover Letter Studio{% endblock %}
+
+{% block topbar_actions %}
+<button class="btn btn-outline-primary btn-sm" type="button" onclick="clStudio.exportFormat('docx')">
+  <i class="bi bi-file-earmark-word me-1"></i> DOCX
+</button>
+<button class="btn btn-outline-primary btn-sm" type="button" onclick="clStudio.exportFormat('pdf')">
+  <i class="bi bi-file-earmark-pdf me-1"></i> PDF
+</button>
+<button class="btn btn-primary btn-sm" type="button" onclick="clStudio.save()">
+  <i class="bi bi-check2-circle me-1"></i> Save Cover Letter
+</button>
+{% endblock %}
+
+{% block content %}
+<div class="row g-3">
+  <div class="col-xl-6">
+    <div class="saas-card mb-3">
+      <div class="saas-card-header py-2">Job &amp; Resume Source</div>
+      <div class="saas-card-body">
+        <div class="row g-2 mb-2">
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">Cover Letter Title</label>
+            <input id="clTitle" class="form-control form-control-sm" value="Application Cover Letter">
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">Link Saved Resume</label>
+            <select id="clResumeId" class="form-select form-select-sm">
+              <option value="">-- Optional: Use Resume Data --</option>
+              {% for r in resumes %}
+              <option value="{{ r.id }}">{{ r.title }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">Cover Letter Template</label>
+            <select id="clTemplate" class="form-select form-select-sm">
+              {% for t in cl_templates %}
+              <option value="{{ t.slug }}">{{ t.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label small fw-semibold mb-1">Tone</label>
+            <select id="clTone" class="form-select form-select-sm">
+              <option value="professional">Professional</option>
+              <option value="enthusiastic">Enthusiastic</option>
+              <option value="concise">Concise</option>
+              <option value="formal">Formal</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <input id="clJobTitle" class="form-control form-control-sm" placeholder="Target Job Title">
+          </div>
+          <div class="col-md-6">
+            <input id="clCompany" class="form-control form-control-sm" placeholder="Company Name">
+          </div>
+          <div class="col-md-6">
+            <input id="clRecipient" class="form-control form-control-sm" value="Hiring Manager" placeholder="Recipient Name">
+          </div>
+          <div class="col-md-6">
+            <input id="clRecipientTitle" class="form-control form-control-sm" placeholder="Recipient Title (optional)">
+          </div>
+        </div>
+        <textarea id="clJobDesc" class="form-control form-control-sm mb-2" rows="3" placeholder="Paste job description (optional) to highlight matching skills..."></textarea>
+        <textarea id="clMotivation" class="form-control form-control-sm mb-3" rows="2" placeholder="Your personal motivation or notes for this company (optional)..."></textarea>
+        <button type="button" class="btn btn-primary btn-sm" onclick="clStudio.generateDraft()">
+          <i class="bi bi-magic me-1"></i> Generate Structured Draft
+        </button>
+      </div>
+    </div>
+
+    <div class="saas-card mb-3">
+      <div class="saas-card-header py-2">Sender &amp; Style</div>
+      <div class="saas-card-body">
+        <div class="row g-2">
+          <div class="col-md-6"><input id="clSenderName" class="form-control form-control-sm" placeholder="Your Full Name" value="{{ profile.full_name or '' }}"></div>
+          <div class="col-md-6"><input id="clSenderEmail" class="form-control form-control-sm" placeholder="Email" value="{{ profile.email or '' }}"></div>
+          <div class="col-md-6"><input id="clSenderPhone" class="form-control form-control-sm" placeholder="Phone" value="{{ profile.phone or '' }}"></div>
+          <div class="col-md-6"><input id="clSenderLoc" class="form-control form-control-sm" placeholder="Location" value="{{ profile.location or '' }}"></div>
+          <div class="col-md-6">
+            <select id="clFont" class="form-select form-select-sm">
+              <option value="Georgia">Georgia (Classic)</option>
+              <option value="Segoe UI">Segoe UI (Modern)</option>
+              <option value="Calibri">Calibri (Corporate)</option>
+              <option value="Times New Roman">Times New Roman</option>
+            </select>
+          </div>
+          <div class="col-md-3"><input type="color" id="clPrimaryColor" class="form-control form-control-color w-100" value="#1e3a5f"></div>
+          <div class="col-md-3"><input type="color" id="clAccentColor" class="form-control form-control-color w-100" value="#2563eb"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="saas-card">
+      <div class="saas-card-header py-2">
+        <span>Paragraphs</span>
+        <button type="button" class="btn btn-outline-primary btn-sm" onclick="clStudio.addParagraph()">
+          <i class="bi bi-plus-lg me-1"></i> Add Paragraph
+        </button>
+      </div>
+      <div class="saas-card-body" id="clParagraphsBox"></div>
+    </div>
+  </div>
+
+  <div class="col-xl-6">
+    <div class="saas-card">
+      <div class="saas-card-header py-2">
+        <span><i class="bi bi-eye me-2"></i>Live Cover Letter Preview</span>
+      </div>
+      <div class="preview-viewport">
+        <div id="clPreviewFrame" class="a4-page-frame" style="transform: scale(0.72);"></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const clStudio = {
+  clId: {{ cl_id|tojson }},
+  paragraphs: [
+    "Please accept this letter as an application for the open position at your organization.",
+    "My background and technical skills align closely with the requirements of this role.",
+    "Thank you for your time and consideration."
+  ],
+  timer: null,
+
+  async init() {
+    if (this.clId) {
+      const data = await apiJson(`/api/cover-letters/${this.clId}`);
+      document.getElementById("clTitle").value = data.title || "";
+      document.getElementById("clResumeId").value = data.resume_id || "";
+      document.getElementById("clTemplate").value = data.template_slug || "general";
+      document.getElementById("clTone").value = data.tone || "professional";
+      document.getElementById("clJobTitle").value = data.job_title || "";
+      document.getElementById("clCompany").value = data.company_name || "";
+      document.getElementById("clJobDesc").value = data.job_description || "";
+      document.getElementById("clRecipient").value = data.recipient_name || "Hiring Manager";
+      document.getElementById("clRecipientTitle").value = data.recipient_title || "";
+      if (data.sender_info) {
+        document.getElementById("clSenderName").value = data.sender_info.full_name || "";
+        document.getElementById("clSenderEmail").value = data.sender_info.email || "";
+        document.getElementById("clSenderPhone").value = data.sender_info.phone || "";
+        document.getElementById("clSenderLoc").value = data.sender_info.location || "";
+      }
+      if (data.style_settings) {
+        document.getElementById("clFont").value = data.style_settings.font_family || "Georgia";
+        document.getElementById("clPrimaryColor").value = data.style_settings.primary_color || "#1e3a5f";
+        document.getElementById("clAccentColor").value = data.style_settings.accent_color || "#2563eb";
+      }
+      this.paragraphs = data.paragraphs || [];
+    }
+    ["clTitle", "clTemplate", "clTone", "clJobTitle", "clCompany", "clRecipient", "clRecipientTitle",
+     "clSenderName", "clSenderEmail", "clSenderPhone", "clSenderLoc", "clFont", "clPrimaryColor", "clAccentColor"
+    ].forEach((id) => {
+      document.getElementById(id).addEventListener("input", () => this.schedulePreview());
+      document.getElementById(id).addEventListener("change", () => this.schedulePreview());
+    });
+    this.renderParagraphs();
+    this.schedulePreview();
+  },
+
+  collectPayload() {
+    const rid = document.getElementById("clResumeId").value;
+    return {
+      title: document.getElementById("clTitle").value,
+      resume_id: rid ? parseInt(rid, 10) : null,
+      template_slug: document.getElementById("clTemplate").value,
+      tone: document.getElementById("clTone").value,
+      job_title: document.getElementById("clJobTitle").value,
+      company_name: document.getElementById("clCompany").value,
+      job_description: document.getElementById("clJobDesc").value,
+      recipient_name: document.getElementById("clRecipient").value,
+      recipient_title: document.getElementById("clRecipientTitle").value,
+      sender_info: {
+        full_name: document.getElementById("clSenderName").value,
+        email: document.getElementById("clSenderEmail").value,
+        phone: document.getElementById("clSenderPhone").value,
+        location: document.getElementById("clSenderLoc").value,
+      },
+      style_settings: {
+        font_family: document.getElementById("clFont").value,
+        font_size: 11,
+        primary_color: document.getElementById("clPrimaryColor").value,
+        accent_color: document.getElementById("clAccentColor").value,
+      },
+      paragraphs: this.paragraphs,
+    };
+  },
+
+  renderParagraphs() {
+    const box = document.getElementById("clParagraphsBox");
+    box.innerHTML = "";
+    this.paragraphs.forEach((p, idx) => {
+      const wrap = document.createElement("div");
+      wrap.className = "mb-2 d-flex gap-2 align-items-start";
+      wrap.innerHTML = `
+        <textarea class="form-control form-control-sm" rows="3">${escapeHtml(p)}</textarea>
+        <button type="button" class="btn btn-outline-danger btn-sm" onclick="clStudio.removeParagraph(${idx})"><i class="bi bi-trash"></i></button>`;
+      wrap.querySelector("textarea").addEventListener("input", (e) => {
+        this.paragraphs[idx] = e.target.value;
+        this.schedulePreview();
+      });
+      box.appendChild(wrap);
+    });
+  },
+
+  addParagraph() {
+    this.paragraphs.push("");
+    this.renderParagraphs();
+  },
+
+  removeParagraph(idx) {
+    this.paragraphs.splice(idx, 1);
+    this.renderParagraphs();
+    this.schedulePreview();
+  },
+
+  async generateDraft() {
+    const p = this.collectPayload();
+    try {
+      const res = await apiJson("/api/cover-letters/generate", {
+        method: "POST",
+        body: JSON.stringify({
+          ...p,
+          motivation: document.getElementById("clMotivation").value,
+        }),
+      });
+      this.paragraphs = res.paragraphs || [];
+      if (res.sender_info && res.sender_info.full_name) {
+        document.getElementById("clSenderName").value = res.sender_info.full_name || "";
+        document.getElementById("clSenderEmail").value = res.sender_info.email || "";
+        document.getElementById("clSenderPhone").value = res.sender_info.phone || "";
+        document.getElementById("clSenderLoc").value = res.sender_info.location || "";
+      }
+      this.renderParagraphs();
+      this.schedulePreview();
+      showToast("Cover letter draft generated from your data.", "success");
+    } catch (err) {
+      showToast(err.message, "danger");
+    }
+  },
+
+  schedulePreview() {
+    clearTimeout(this.timer);
+    this.timer = setTimeout(async () => {
+      const res = await apiJson("/api/cover-letters/preview", {
+        method: "POST",
+        body: JSON.stringify(this.collectPayload()),
+      });
+      document.getElementById("clPreviewFrame").innerHTML = res.html;
+    }, 180);
+  },
+
+  async save() {
+    try {
+      const payload = this.collectPayload();
+      let saved;
+      if (this.clId) {
+        saved = await apiJson(`/api/cover-letters/${this.clId}`, { method: "PUT", body: JSON.stringify(payload) });
+      } else {
+        saved = await apiJson("/api/cover-letters", { method: "POST", body: JSON.stringify(payload) });
+        this.clId = saved.id;
+      }
+      showToast(`Saved "${saved.title}"`, "success");
+      return saved;
+    } catch (err) {
+      showToast(err.message, "danger");
+      return null;
+    }
+  },
+
+  async exportFormat(fmt) {
+    const saved = await this.save();
+    if (!saved) return;
+    window.location.href = `/api/cover-letters/${saved.id}/export/${fmt}`;
+  }
+};
+
+document.addEventListener("DOMContentLoaded", () => clStudio.init());
+</script>
+{% endblock %}

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Intelligent Resume Builder{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap/bootstrap.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='vendor/bootstrap-icons/bootstrap-icons.min.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside id="appSidebar" class="app-sidebar">
+      <div class="sidebar-brand">
+        <div class="brand-mark"><i class="bi bi-file-earmark-person"></i></div>
+        <div>
+          <div class="brand-title">Intelligent Resume</div>
+          <div class="brand-subtitle">Offline Career Studio</div>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav">
+        <a href="{{ url_for('home') }}" class="sidebar-link {% if active_page == 'home' %}active{% endif %}">
+          <i class="bi bi-house-door"></i> Home
+        </a>
+
+        <div class="nav-section-label">Resume</div>
+        <a href="{{ url_for('build_resume_page') }}" class="sidebar-link sidebar-sublink {% if active_page == 'build_resume' %}active{% endif %}">
+          <i class="bi bi-plus-square"></i> Build Resume
+        </a>
+        <a href="{{ url_for('edit_resume_page') }}" class="sidebar-link sidebar-sublink {% if active_page == 'edit_resume' %}active{% endif %}">
+          <i class="bi bi-pencil-square"></i> Edit Resume
+        </a>
+        <a href="{{ url_for('templates_gallery_page') }}" class="sidebar-link sidebar-sublink {% if active_page == 'templates' %}active{% endif %}">
+          <i class="bi bi-grid-1x2"></i> Template Library
+        </a>
+
+        <div class="nav-section-label">Documents</div>
+        <a href="{{ url_for('cover_letter_page') }}" class="sidebar-link {% if active_page == 'cover_letter' %}active{% endif %}">
+          <i class="bi bi-envelope-paper"></i> Cover Letter
+        </a>
+        <a href="{{ url_for('management_page') }}" class="sidebar-link {% if active_page == 'management' %}active{% endif %}">
+          <i class="bi bi-folder2-open"></i> Resume Management
+        </a>
+
+        <div class="nav-section-label">Workspace</div>
+        <a href="{{ url_for('settings_page') }}" class="sidebar-link {% if active_page == 'settings' %}active{% endif %}">
+          <i class="bi bi-gear"></i> Settings
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="d-flex align-items-center gap-2">
+          <span class="badge bg-success-subtle text-success border border-success-subtle">Offline Engine</span>
+          <span>100% Local</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="d-flex align-items-center gap-3">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" onclick="toggleSidebar()">
+            <i class="bi bi-list"></i>
+          </button>
+          <h1 class="page-heading">{% block page_title %}Workspace{% endblock %}</h1>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          {% block topbar_actions %}{% endblock %}
+        </div>
+      </header>
+
+      <main class="app-content">
+        {% block content %}{% endblock %}
+      </main>
+    </div>
+  </div>
+
+  <div id="irbToastContainer" class="toast-container position-fixed bottom-0 end-0 p-3"></div>
+
+  <script src="{{ url_for('static', filename='vendor/bootstrap/bootstrap.bundle.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/common.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>
